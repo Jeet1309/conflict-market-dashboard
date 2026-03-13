@@ -2,11 +2,8 @@ import streamlit as st
 import yfinance as yf
 import pandas as pd
 import plotly.express as px
-# from streamlit_autorefresh import st_autorefresh
 
-# st_autorefresh(interval=60000)
-
-st.set_page_config(layout="wide")
+st.set_page_config(layout="centered")
 
 st.title("🌍 Global Conflict Market Dashboard")
 
@@ -24,19 +21,23 @@ data = {}
 for name, ticker in assets.items():
     df = yf.download(ticker, period="1d", interval="1m", progress=False)
 
-    # Fix multi-index columns if present
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
 
     data[name] = df
 
-# Metric layout
-cols = st.columns(len(assets))
+
+# ---- MOBILE FRIENDLY METRICS ----
+st.subheader("📊 Market Snapshot")
+
+cols = st.columns(2)   # Only 2 columns for mobile
 
 for i, (name, df) in enumerate(data.items()):
 
+    col = cols[i % 2]
+
     if df.empty or len(df) < 6:
-        with cols[i]:
+        with col:
             st.metric(label=name, value="No Data")
         continue
 
@@ -47,7 +48,7 @@ for i, (name, df) in enumerate(data.items()):
     daily_change = ((price - prev) / prev) * 100
     weekly_change = ((price - week) / week) * 100
 
-    with cols[i]:
+    with col:
         st.metric(
             label=name,
             value=f"{price:.2f}",
@@ -55,22 +56,30 @@ for i, (name, df) in enumerate(data.items()):
         )
         st.caption(f"Weekly: {weekly_change:.2f}%")
 
-# Charts
+
+# ---- CHARTS IN EXPANDER (BETTER FOR MOBILE) ----
+st.subheader("📈 Market Charts")
+
 for name, df in data.items():
 
     if df.empty:
         continue
 
-    fig = px.line(
-        df,
-        x=df.index,
-        y="Close",
-        title=f"{name} (1 Month)"
-    )
+    with st.expander(name):
 
-    st.plotly_chart(fig, use_container_width=True)
+        fig = px.line(
+            df,
+            x=df.index,
+            y="Close",
+            title=name
+        )
 
-# Risk signal
+        fig.update_layout(height=300)
+
+        st.plotly_chart(fig, use_container_width=True)
+
+
+# ---- RISK SIGNAL ----
 if "Gold" in data and "S&P 500" in data:
 
     gold = data["Gold"]["Close"]
